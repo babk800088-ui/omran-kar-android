@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Domain
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import ir.omrankar.app.data.OmranDatabase
 import ir.omrankar.app.data.ProjectEntity
 import ir.omrankar.app.data.WorkItemEntity
 import ir.omrankar.app.data.WorkMeasurementEntity
+import ir.omrankar.app.data.DailyReportEntity
+import ir.omrankar.app.data.QualityCheckEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -44,6 +47,8 @@ class MainActivity : ComponentActivity() {
         val calculationDao = db.calculationDao()
         val workItemDao = db.workItemDao()
         val workMeasurementDao = db.workMeasurementDao()
+        val dailyReportDao = db.dailyReportDao()
+        val qualityCheckDao = db.qualityCheckDao()
         setContent {
             CompositionRoot {
                 OmranHome(
@@ -51,6 +56,8 @@ class MainActivity : ComponentActivity() {
                     calculationsFlow = calculationDao.observeAll(),
                     workItemsFlow = workItemDao.observeAll(),
                     measurementsFlow = workMeasurementDao.observeAll(),
+                    dailyReportsFlow = dailyReportDao.observeAll(),
+                    qualityChecksFlow = qualityCheckDao.observeAll(),
                     onAddProject = { name, client, location ->
                         lifecycleScope.launch(Dispatchers.IO) {
                             projectDao.insert(ProjectEntity(name = name, client = client, location = location))
@@ -74,6 +81,10 @@ class MainActivity : ComponentActivity() {
                             workItemDao.update(item.copy(executedQuantity = workMeasurementDao.totalQuantity(item.id)))
                         }
                     } },
+                    onAddDailyReport = { report -> lifecycleScope.launch(Dispatchers.IO) { dailyReportDao.insert(report) } },
+                    onDeleteDailyReport = { report -> lifecycleScope.launch(Dispatchers.IO) { dailyReportDao.delete(report) } },
+                    onSaveQualityCheck = { check -> lifecycleScope.launch(Dispatchers.IO) { qualityCheckDao.save(check) } },
+                    onClearQualityCheck = { projectId, category, itemKey -> lifecycleScope.launch(Dispatchers.IO) { qualityCheckDao.clear(projectId, category, itemKey) } },
                     onDeleteMeasurement = { measurement -> lifecycleScope.launch(Dispatchers.IO) {
                         workMeasurementDao.delete(measurement)
                         workItemDao.getById(measurement.workItemId)?.let { item ->
@@ -107,6 +118,8 @@ private fun OmranHome(
     calculationsFlow: Flow<List<CalculationEntity>>,
     workItemsFlow: Flow<List<WorkItemEntity>>,
     measurementsFlow: Flow<List<WorkMeasurementEntity>>,
+    dailyReportsFlow: Flow<List<DailyReportEntity>>,
+    qualityChecksFlow: Flow<List<QualityCheckEntity>>,
     onAddProject: (String, String, String) -> Unit,
     onDeleteProject: (ProjectEntity) -> Unit,
     onSaveCalculation: (CalculationEntity) -> Unit,
@@ -115,13 +128,19 @@ private fun OmranHome(
     onDeleteWorkItem: (WorkItemEntity) -> Unit,
     onUpdateWorkItem: (WorkItemEntity) -> Unit,
     onAddMeasurement: (WorkMeasurementEntity) -> Unit,
-    onDeleteMeasurement: (WorkMeasurementEntity) -> Unit
+    onDeleteMeasurement: (WorkMeasurementEntity) -> Unit,
+    onAddDailyReport: (DailyReportEntity) -> Unit,
+    onDeleteDailyReport: (DailyReportEntity) -> Unit,
+    onSaveQualityCheck: (QualityCheckEntity) -> Unit,
+    onClearQualityCheck: (Long, String, String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val projects by projectsFlow.collectAsState(initial = emptyList())
     val calculations by calculationsFlow.collectAsState(initial = emptyList())
     val workItems by workItemsFlow.collectAsState(initial = emptyList())
     val measurements by measurementsFlow.collectAsState(initial = emptyList())
+    val dailyReports by dailyReportsFlow.collectAsState(initial = emptyList())
+    val qualityChecks by qualityChecksFlow.collectAsState(initial = emptyList())
     var showAdd by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -145,12 +164,14 @@ private fun OmranHome(
                 NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
                     icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("متره و محاسبات") })
                 NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Assignment, null) }, label = { Text("دفتر فنی") })
+                NavigationBarItem(selectedTab == 3, { selectedTab = 3 }, icon = { Icon(Icons.Default.EventNote, null) }, label = { Text("کارگاه") })
             }
         }
     ) { padding ->
         if (selectedTab == 0) ProjectsScreen(projects, onDeleteProject, Modifier.padding(padding))
         else if (selectedTab == 1) QuantityScreen(projects, calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
-        else WorkItemsScreen(projects, workItems, measurements, onAddWorkItem, onDeleteWorkItem, onUpdateWorkItem, onAddMeasurement, onDeleteMeasurement, Modifier.padding(padding))
+        else if (selectedTab == 2) WorkItemsScreen(projects, workItems, measurements, onAddWorkItem, onDeleteWorkItem, onUpdateWorkItem, onAddMeasurement, onDeleteMeasurement, Modifier.padding(padding))
+        else SiteRecordsScreen(projects, dailyReports, qualityChecks, onAddDailyReport, onDeleteDailyReport, onSaveQualityCheck, onClearQualityCheck, Modifier.padding(padding))
     }
     if (showAdd) AddProjectDialog(
         onDismiss = { showAdd = false },
