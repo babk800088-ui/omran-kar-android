@@ -48,6 +48,9 @@ fun WorkItemsScreen(
     modifier: Modifier = Modifier
 ) {
     var projectId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(projects) {
+        if (projects.none { it.id == projectId }) projectId = projects.firstOrNull()?.id
+    }
     var projectMenu by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<WorkItemEntity?>(null) }
