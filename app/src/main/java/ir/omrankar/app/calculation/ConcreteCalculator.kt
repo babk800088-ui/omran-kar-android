@@ -122,15 +122,12 @@ object ConcreteCalculator {
 
 
     /** Block count from net wall area and actual block face dimensions in meters. */
-    fun blockCount(lengthM: Double, heightM: Double, openingsAreaM2: Double, blockLengthM: Double, blockHeightM: Double, wastePercent: Double = 0.0): QuantityResult {
+    fun blockCount(lengthM: Double, heightM: Double, openingsAreaM2: Double, blockFaceAreaM2: Double, wastePercent: Double = 0.0): QuantityResult {
         val wall = netWallArea(lengthM, heightM, openingsAreaM2).areaSquareMeters
-        positiveFinite(blockLengthM, "طول نمای بلوک")
-        positiveFinite(blockHeightM, "ارتفاع نمای بلوک")
+        positiveFinite(blockFaceAreaM2, "مساحت نمای بلوک")
         nonNegativeFinite(wastePercent, "درصد پرت")
         require(wastePercent <= 100.0) { "درصد پرت نباید بیشتر از ۱۰۰ باشد." }
-        val faceArea = blockLengthM * blockHeightM
-        require(faceArea.isFinite() && faceArea > 0.0) { "ابعاد بلوک معتبر نیست." }
-        val exact = wall / faceArea * (1.0 + wastePercent / 100.0)
+        val exact = wall / blockFaceAreaM2 * (1.0 + wastePercent / 100.0)
         require(exact.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
         return QuantityResult(kotlin.math.ceil(exact), "عدد بلوک", "((طول دیوار × ارتفاع دیوار − بازشوها) ÷ مساحت نمای بلوک) × (۱ + پرت٪)")
     }
