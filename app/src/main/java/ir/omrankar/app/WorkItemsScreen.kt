@@ -490,7 +490,7 @@ private fun createStatementPdf(
 
     val pdf = PdfDocument()
     try {
-        val usableHeight = pageHeight - margin * 2
+        val usableHeight = (pageHeight - margin * 2).toInt()
         val pageCount = maxOf(1, (layout.height + usableHeight - 1) / usableHeight)
         for (pageIndex in 0 until pageCount) {
             val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
