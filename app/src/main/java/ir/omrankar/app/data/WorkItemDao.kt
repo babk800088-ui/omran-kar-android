@@ -18,6 +18,9 @@ interface WorkItemDao {
     @Insert
     suspend fun insert(item: WorkItemEntity): Long
 
+    @Query("SELECT * FROM work_items WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): WorkItemEntity?
+
     @Update
     suspend fun update(item: WorkItemEntity)
 
