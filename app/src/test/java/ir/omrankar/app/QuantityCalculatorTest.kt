@@ -28,7 +28,17 @@ class QuantityCalculatorTest {
         assertEquals(11.0, ConcreteCalculator.tileOrderArea(10.0, 10.0).quantity, 0.000001)
     }
 
-    @Test fun rebarWeightUsesDiameterRule() {\n        assertEquals(14.8148148, ConcreteCalculator.rebarWeight(12.0, 6.0, 10.0).quantity, 0.000001)\n    }\n\n    @Test fun rejectsZeroRebarDiameter() {\n        assertThrows(IllegalArgumentException::class.java) {\n            ConcreteCalculator.rebarWeight(0.0, 6.0, 10.0)\n        }\n    }\n\n    @Test fun paintLitersUseCoatsAndCoverage() {
+    @Test fun rebarWeightUsesDiameterRule() {
+        assertEquals(14.8148148, ConcreteCalculator.rebarWeight(12.0, 6.0, 10.0).quantity, 0.000001)
+    }
+
+    @Test fun rejectsZeroRebarDiameter() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ConcreteCalculator.rebarWeight(0.0, 6.0, 10.0)
+        }
+    }
+
+    @Test fun paintLitersUseCoatsAndCoverage() {
         assertEquals(6.0, ConcreteCalculator.paintLiters(60.0, 2.0, 20.0).quantity, 0.000001)
     }
 
