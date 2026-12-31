@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -309,7 +311,7 @@ private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, 
     val context = LocalContext.current
     val total = items.sumOf { it.executedCost }
     val date = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-    val launcher = rememberLauncherForActivityResult(
+    val pdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
         if (uri != null) {
@@ -318,6 +320,18 @@ private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, 
                 Toast.makeText(context, "فایل PDF صورت‌وضعیت ذخیره شد.", Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
                 Toast.makeText(context, "ذخیره PDF ناموفق بود: ${error.localizedMessage ?: "خطای نامشخص"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val excelLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                createStatementXlsx(context, uri, projectName, items)
+                Toast.makeText(context, "فایل Excel ذخیره شد.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "ذخیره Excel ناموفق بود: ${error.localizedMessage ?: "خطای نامشخص"}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -345,14 +359,88 @@ private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, 
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { launcher.launch("SooratVaziyat-$date.pdf") }) {
-                    Text("ذخیره PDF")
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { pdfLauncher.launch("SooratVaziyat-$date.pdf") }) { Text("ذخیره PDF") }
+                    Button(onClick = { excelLauncher.launch("SooratVaziyat-$date.xlsx") }) { Text("خروجی Excel") }
                 }
                 TextButton(onClick = onDismiss) { Text("بستن") }
             }
         }
     )
+}
+
+private fun createStatementXlsx(
+    context: android.content.Context,
+    uri: Uri,
+    projectName: String,
+    items: List<WorkItemEntity>
+) {
+    fun xml(value: String): String = value
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&apos;")
+    fun cell(reference: String, value: String): String =
+        "<c r=\"$reference\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xml(value)}</t></is></c>"
+    fun columnName(number: Int): String {
+        var n = number
+        var result = ""
+        while (n > 0) {
+            val rem = (n - 1) % 26
+            result = ('A'.code + rem).toChar() + result
+            n = (n - 1) / 26
+        }
+        return result
+    }
+    val rows = mutableListOf<List<String>>()
+    rows += listOf("صورت‌وضعیت موقت کارکرد")
+    rows += listOf("پروژه", projectName)
+    rows += listOf("تاریخ تهیه", SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date()))
+    rows += listOf("وضعیت", "پیش‌نویس — نیازمند بازبینی و تأیید")
+    rows += emptyList()
+    rows += listOf("ردیف", "فصل", "شرح کار", "واحد", "مقدار برآورد", "مقدار اجرا", "بهای واحد (ریال)", "مبلغ اجرا (ریال)", "یادداشت")
+    items.groupBy { it.sectionName }.forEach { (section, sectionItems) ->
+        sectionItems.forEach { item ->
+            rows += listOf(
+                (rows.size - 5).toString(), section, item.title, item.unit,
+                String.format(Locale.US, "%.3f", item.estimatedQuantity),
+                String.format(Locale.US, "%.3f", item.executedQuantity),
+                String.format(Locale.US, "%.0f", item.unitPrice),
+                String.format(Locale.US, "%.0f", item.executedCost),
+                item.notes
+            )
+        }
+    }
+    rows += emptyList()
+    rows += listOf("", "", "", "", "", "", "جمع کل کارکرد (ریال)", String.format(Locale.US, "%.0f", items.sumOf { it.executedCost }))
+    rows += emptyList()
+    rows += listOf("توضیحات", "کسورات، تعدیل، مالیات، ضرایب پیمان و تأیید دستگاه نظارت در این پیش‌نویس اعمال نشده‌اند.")
+    val sheetRows = rows.mapIndexed { rowIndex, values ->
+        val cells = values.mapIndexed { colIndex, value -> cell("${columnName(colIndex + 1)}${rowIndex + 1}", value) }.joinToString("")
+        "<row r=\"${rowIndex + 1}\">$cells</row>"
+    }.joinToString("")
+    val sheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>$sheetRows</sheetData></worksheet>"""
+    val workbook = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="صورت‌وضعیت" sheetId="1" r:id="rId1"/></sheets></workbook>"""
+    val contentTypes = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"""
+    val rootRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""
+    val workbookRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"""
+    val output = context.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("امکان نوشتن فایل وجود ندارد.")
+    ZipOutputStream(output).use { zip ->
+        fun entry(name: String, content: String) {
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(content.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        entry("[Content_Types].xml", contentTypes)
+        entry("_rels/.rels", rootRels)
+        entry("xl/workbook.xml", workbook)
+        entry("xl/_rels/workbook.xml.rels", workbookRels)
+        entry("xl/worksheets/sheet1.xml", sheet)
+    }
 }
 
 private fun createStatementPdf(
