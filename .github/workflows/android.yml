@@ -28,10 +28,34 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Decode release keystore
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "KEYSTORE_BASE64 is missing" && exit 1)
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/omran-kar-release.jks"
+          test -s "$RUNNER_TEMP/omran-kar-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/omran-kar-release.jks" >> "$GITHUB_ENV"
       - name: Build and test
-        run: gradle testDebugUnitTest assembleDebug
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            gradle testDebugUnitTest assembleDebug
+          else
+            gradle testDebugUnitTest assembleDebug assembleRelease
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: omran-kar-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: omran-kar-release
+          path: app/build/outputs/apk/release/app-release.apk
