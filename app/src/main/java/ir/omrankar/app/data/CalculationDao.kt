@@ -19,4 +19,7 @@ interface CalculationDao {
 
     @Delete
     suspend fun delete(calculation: CalculationEntity)
+
+    @Query("DELETE FROM calculations WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: Long)
 }
