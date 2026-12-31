@@ -30,6 +30,7 @@ fun WorkItemsScreen(
     var projectId by remember { mutableStateOf<Long?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<WorkItemEntity?>(null) }
     val projectItems = items.filter { it.projectId == projectId }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("دفتر فنی و ریزمتره", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -65,7 +66,7 @@ fun WorkItemsScreen(
                             Text("هزینه برآوردی: ${String.format(Locale.US, "%,.0f", item.estimatedCost)} ریال")
                             Text("هزینه بر اساس مقدار اجرا: ${String.format(Locale.US, "%,.0f", item.executedCost)} ریال")
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onUpdate(item.copy(executedQuantity = item.estimatedQuantity)) }) { Text("تطبیق اجرا با برآورد") }
+                                TextButton(onClick = { editingItem = item }) { Text("ویرایش مقدار اجرا") }
                                 TextButton(onClick = { onDelete(item) }) { Text("حذف") }
                             }
                         }
@@ -74,6 +75,14 @@ fun WorkItemsScreen(
             }
         }
     }
+
+    editingItem?.let { item ->
+        EditExecutedQuantityDialog(
+            initialValue = item.executedQuantity,
+            onDismiss = { editingItem = null },
+            onSave = { value -> onUpdate(item.copy(executedQuantity = value)); editingItem = null }
+        )
+    }
     if (showAdd && projectId != null) AddWorkItemDialog(
         onDismiss = { showAdd = false },
         onSave = { title, unit, estimated, executed, price, notes ->
@@ -81,6 +90,35 @@ fun WorkItemsScreen(
                 estimatedQuantity = estimated, executedQuantity = executed, unitPrice = price, notes = notes))
             showAdd = false
         }
+    )
+}
+
+
+@Composable
+private fun EditExecutedQuantityDialog(
+    initialValue: Double,
+    onDismiss: () -> Unit,
+    onSave: (Double) -> Unit
+) {
+    var value by remember { mutableStateOf(initialValue.toString()) }
+    val parsed = value.trim().replace(',', '.').toDoubleOrNull()
+    val valid = parsed != null && parsed >= 0.0 && parsed.isFinite()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ثبت مقدار اجراشده") },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = { Text("مقدار اجراشده") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = { onSave(parsed!!) }) { Text("ثبت") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
 }
 
