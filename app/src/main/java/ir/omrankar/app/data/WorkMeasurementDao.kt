@@ -22,4 +22,7 @@ interface WorkMeasurementDao {
 
     @Delete
     suspend fun delete(item: WorkMeasurementEntity)
+
+    @Query("DELETE FROM work_measurements WHERE workItemId IN (SELECT id FROM work_items WHERE projectId = :projectId)")
+    suspend fun deleteForProject(projectId: Long)
 }
