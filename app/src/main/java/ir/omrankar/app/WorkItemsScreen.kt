@@ -16,21 +16,27 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ir.omrankar.app.data.ProjectEntity
 import ir.omrankar.app.data.WorkItemEntity
+import ir.omrankar.app.data.WorkMeasurementEntity
 import java.util.Locale
 
 @Composable
 fun WorkItemsScreen(
     projects: List<ProjectEntity>,
     items: List<WorkItemEntity>,
+    measurements: List<WorkMeasurementEntity>,
     onAdd: (WorkItemEntity) -> Unit,
     onDelete: (WorkItemEntity) -> Unit,
     onUpdate: (WorkItemEntity) -> Unit,
+    onAddMeasurement: (WorkMeasurementEntity) -> Unit,
+    onDeleteMeasurement: (WorkMeasurementEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var projectId by remember { mutableStateOf<Long?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<WorkItemEntity?>(null) }
+    var measuringItem by remember { mutableStateOf<WorkItemEntity?>(null) }
+    var showReport by remember { mutableStateOf(false) }
     val projectItems = items.filter { it.projectId == projectId }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("دفتر فنی و ریزمتره", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -45,10 +51,12 @@ fun WorkItemsScreen(
                 }
             }
         }
-        Button(onClick = { showAdd = true }, enabled = projectId != null, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            Button(onClick = { showAdd = true }, enabled = projectId != null, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.Add, null)
             Spacer(Modifier.width(6.dp))
             Text("افزودن ردیف کاری")
+            }
+            OutlinedButton(onClick = { showReport = true }, enabled = projectId != null && projectItems.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("پیش‌نویس صورت‌وضعیت") }
         }
         if (projectId != null && projectItems.isNotEmpty()) {
             val estimatedTotal = projectItems.sumOf { it.estimatedCost }
@@ -76,15 +84,31 @@ fun WorkItemsScreen(
                 items(projectItems, key = { it.id }) { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(item.sectionName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Text(item.title, fontWeight = FontWeight.Bold)
                             Text("برآورد: ${String.format(Locale.US, "%.2f", item.estimatedQuantity)} ${item.unit}")
                             Text("اجراشده: ${String.format(Locale.US, "%.2f", item.executedQuantity)} ${item.unit}")
                             Text("اختلاف اجرا و برآورد: ${String.format(Locale.US, "%+.2f", item.quantityDifference)} ${item.unit}")
                             Text("هزینه برآوردی: ${String.format(Locale.US, "%,.0f", item.estimatedCost)} ریال")
                             Text("هزینه بر اساس مقدار اجرا: ${String.format(Locale.US, "%,.0f", item.executedCost)} ریال")
+                            val itemMeasurements = measurements.filter { it.workItemId == item.id }
+                            if (itemMeasurements.isNotEmpty()) {
+                                Divider()
+                                Text("ریز‌متره ثبت‌شده (${itemMeasurements.size} بخش)", fontWeight = FontWeight.SemiBold)
+                                itemMeasurements.forEach { measurement ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(measurement.description, style = MaterialTheme.typography.bodySmall)
+                                            Text("${measurement.method}: ${String.format(Locale.US, "%.3f", measurement.quantity)} ${item.unit}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        TextButton(onClick = { onDeleteMeasurement(measurement) }) { Text("حذف") }
+                                    }
+                                }
+                            }
                             if (item.notes.isNotBlank()) Text("یادداشت: ${item.notes}", style = MaterialTheme.typography.bodySmall)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { editingItem = item }) { Text("ویرایش مقدار اجرا") }
+                                TextButton(onClick = { measuringItem = item }) { Text("ثبت ریزمتره") }
+                                TextButton(onClick = { editingItem = item }) { Text("ویرایش") }
                                 TextButton(onClick = { onDelete(item) }) { Text("حذف") }
                             }
                         }
@@ -99,6 +123,20 @@ fun WorkItemsScreen(
             item = item,
             onDismiss = { editingItem = null },
             onSave = { updated -> onUpdate(updated); editingItem = null }
+        )
+    }
+    measuringItem?.let { item ->
+        AddMeasurementDialog(
+            item = item,
+            onDismiss = { measuringItem = null },
+            onSave = { measurement -> onAddMeasurement(measurement); measuringItem = null }
+        )
+    }
+    if (showReport && projectId != null) {
+        ReportDraftDialog(
+            projectName = projects.firstOrNull { it.id == projectId }?.name ?: "پروژه",
+            items = projectItems,
+            onDismiss = { showReport = false }
         )
     }
     if (showAdd && projectId != null) AddWorkItemDialog(
@@ -120,6 +158,7 @@ private fun EditWorkItemDialog(
 ) {
     var title by remember { mutableStateOf(item.title) }
     var unit by remember { mutableStateOf(item.unit) }
+    var section by remember { mutableStateOf(item.sectionName) }
     var estimated by remember { mutableStateOf(item.estimatedQuantity.toString()) }
     var executed by remember { mutableStateOf(item.executedQuantity.toString()) }
     var price by remember { mutableStateOf(item.unitPrice.toString()) }
@@ -139,6 +178,7 @@ private fun EditWorkItemDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("شرح آیتم کاری") }, singleLine = true)
                 OutlinedTextField(unit, { unit = it }, label = { Text("واحد") }, singleLine = true)
+                OutlinedTextField(section, { section = it }, label = { Text("فصل کاری (مثلاً بتن، آرماتور، نازک‌کاری)") }, singleLine = true)
                 OutlinedTextField(estimated, { estimated = it }, label = { Text("مقدار برآوردی") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(executed, { executed = it }, label = { Text("مقدار اجراشده") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(price, { price = it }, label = { Text("بهای واحد (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
@@ -147,7 +187,7 @@ private fun EditWorkItemDialog(
         },
         confirmButton = {
             Button(enabled = valid, onClick = {
-                onSave(item.copy(title = title.trim(), unit = unit.trim(), estimatedQuantity = estimateValue!!,
+                onSave(item.copy(title = title.trim(), unit = unit.trim(), sectionName = section.trim(), estimatedQuantity = estimateValue!!,
                     executedQuantity = executedValue!!, unitPrice = priceValue!!, notes = notes.trim()))
             }) { Text("ذخیره تغییرات") }
         },
@@ -157,10 +197,11 @@ private fun EditWorkItemDialog(
 @Composable
 private fun AddWorkItemDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, Double, Double, String) -> Unit
+    onSave: (String, String, String, Double, Double, Double, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("مترمربع") }
+    var section by remember { mutableStateOf("نازک‌کاری") }
     var estimated by remember { mutableStateOf("") }
     var executed by remember { mutableStateOf("0") }
     var price by remember { mutableStateOf("0") }
@@ -180,6 +221,7 @@ private fun AddWorkItemDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("شرح آیتم کاری") }, singleLine = true)
                 OutlinedTextField(unit, { unit = it }, label = { Text("واحد (مترمربع، مترمکعب، عدد...)") }, singleLine = true)
+                OutlinedTextField(section, { section = it }, label = { Text("فصل کاری (بتن، آرماتور، قالب، نازک‌کاری...)") }, singleLine = true)
                 OutlinedTextField(estimated, { estimated = it }, label = { Text("مقدار برآوردی") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(executed, { executed = it }, label = { Text("مقدار اجراشده") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(price, { price = it }, label = { Text("بهای واحد (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
@@ -188,9 +230,91 @@ private fun AddWorkItemDialog(
         },
         confirmButton = {
             Button(enabled = valid, onClick = {
-                onSave(title.trim(), unit.trim(), estimateValue!!, executedValue!!, priceValue!!, notes.trim())
+                onSave(title.trim(), unit.trim(), section.trim(), estimateValue!!, executedValue!!, priceValue!!, notes.trim())
             }) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+@Composable
+private fun AddMeasurementDialog(
+    item: WorkItemEntity,
+    onDismiss: () -> Unit,
+    onSave: (WorkMeasurementEntity) -> Unit
+) {
+    var description by remember { mutableStateOf("") }
+    var method by remember { mutableStateOf("مساحت") }
+    var length by remember { mutableStateOf("1") }
+    var width by remember { mutableStateOf("1") }
+    var height by remember { mutableStateOf("1") }
+    var count by remember { mutableStateOf("1") }
+    val methods = listOf("مساحت", "حجم", "طول", "تعداد")
+    fun parse(value: String) = value.trim().replace(',', '.').toDoubleOrNull()
+    val l = parse(length); val w = parse(width); val h = parse(height); val n = parse(count)
+    val quantity = when (method) {
+        "مساحت" -> if (l != null && w != null && n != null) l * w * n else null
+        "حجم" -> if (l != null && w != null && h != null && n != null) l * w * h * n else null
+        "طول" -> if (l != null && n != null) l * n else null
+        else -> n
+    }
+    val valid = description.isNotBlank() && quantity != null && quantity > 0.0 && quantity.isFinite() &&
+        listOfNotNull(l, w, h, n).all { it >= 0.0 && it.isFinite() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ثبت ریزمتره: ${item.title}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(description, { description = it }, label = { Text("شرح محل / بخش اندازه‌گیری") }, singleLine = true)
+                Text("روش محاسبه")
+                methods.forEach { option ->
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = method == option, onClick = { method = option })
+                        Text(option)
+                    }
+                }
+                OutlinedTextField(length, { length = it }, label = { Text("طول (متر)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (method == "مساحت" || method == "حجم") OutlinedTextField(width, { width = it }, label = { Text("عرض (متر)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (method == "حجم") OutlinedTextField(height, { height = it }, label = { Text("ارتفاع / ضخامت (متر)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(count, { count = it }, label = { Text("تعداد تکرار") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (quantity != null && quantity.isFinite()) Text("مقدار این بخش: ${String.format(Locale.US, "%.3f", quantity)} ${item.unit}", fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = {
+                onSave(WorkMeasurementEntity(workItemId = item.id, description = description.trim(), method = method,
+                    length = l ?: 0.0, width = w ?: 0.0, height = h ?: 0.0, count = n ?: 1.0, quantity = quantity!!))
+            }) { Text("ثبت این بخش") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+@Composable
+private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, onDismiss: () -> Unit) {
+    val total = items.sumOf { it.executedCost }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("پیش‌نویس صورت‌وضعیت") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("پروژه: $projectName", fontWeight = FontWeight.Bold)
+                Text("وضعیت: پیش‌نویس — نیازمند بازبینی و تأیید")
+                Divider()
+                items.groupBy { it.sectionName }.forEach { (section, sectionItems) ->
+                    Text(section, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    sectionItems.forEach { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.title, fontWeight = FontWeight.SemiBold)
+                            Text("${String.format(Locale.US, "%.3f", item.executedQuantity)} ${item.unit} × ${String.format(Locale.US, "%,.0f", item.unitPrice)} ریال")
+                            Text("مبلغ: ${String.format(Locale.US, "%,.0f", item.executedCost)} ریال")
+                        }
+                    }
+                }
+                Divider()
+                Text("جمع مبلغ کارکرد: ${String.format(Locale.US, "%,.0f", total)} ریال", fontWeight = FontWeight.Bold)
+                Text("این پیش‌نویس بر اساس مقادیر اجراشده و بهای واحد ثبت‌شده است؛ کسورات، تعدیل، مالیات، ضرایب پیمان و تأیید دستگاه نظارت در آن اعمال نشده‌اند.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
     )
 }
