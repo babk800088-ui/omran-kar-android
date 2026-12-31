@@ -186,7 +186,7 @@ private fun AddProjectDialog(onDismiss: () -> Unit, onSave: (String, String, Str
     )
 }
 
-private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ", "وزن میلگرد", "قالب‌بندی تیر", "قالب‌بندی ستون", "قالب‌بندی دیوار", "قالب‌بندی دال")
+private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ", "وزن میلگرد", "قالب‌بندی تیر", "قالب‌بندی ستون", "قالب‌بندی دیوار", "قالب‌بندی دال", "بلوک‌چینی", "گچ‌وخاک")
 
 @Composable
 private fun QuantityScreen(
@@ -203,6 +203,7 @@ private fun QuantityScreen(
     var a by remember { mutableStateOf("5") }
     var b by remember { mutableStateOf("2") }
     var c by remember { mutableStateOf("0.2") }
+    var d by remember { mutableStateOf("0.4") }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<CalculationEntity?>(null) }
     var includeSoffit by remember { mutableStateOf(true) }
@@ -219,6 +220,8 @@ private fun QuantityScreen(
         "قالب‌بندی ستون" -> listOf("عرض ستون (متر)", "عمق ستون (متر)", "ارتفاع ستون (متر)")
         "قالب‌بندی دیوار" -> listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "تعداد وجوه قالب‌بندی (۱ یا ۲)")
         "قالب‌بندی دال" -> listOf("طول دال (متر)", "عرض دال (متر)", "ضخامت دال (متر؛ فقط با لبه‌ها)")
+        "بلوک‌چینی" -> listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "مجموع بازشوها (مترمربع)", "مساحت نمای بلوک (مترمربع)")
+        "گچ‌وخاک" -> listOf("مساحت سطح (مترمربع)", "ضخامت متوسط (میلی‌متر)", "درصد پرت")
         else -> emptyList()
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -253,7 +256,7 @@ private fun QuantityScreen(
                         selected = name; menuOpen = false; result = null; error = null
                         a = if (name == "کاشی و سرامیک") "20" else "5"
                         b = if (name == "کاشی و سرامیک") "10" else "2"
-                        c = when (name) { "بتن" -> "0.2"; "رنگ" -> "2"; "وزن میلگرد" -> "10"; "قالب‌بندی تیر" -> "0.6"; "قالب‌بندی ستون" -> "3"; "قالب‌بندی دیوار" -> "2"; "قالب‌بندی دال" -> "0.15"; "خاک‌برداری" -> "2"; else -> "0" }
+                        c = when (name) { "بتن" -> "0.2"; "بلوک‌چینی" -> "0"; "گچ‌وخاک" -> "15"; "رنگ" -> "2"; "وزن میلگرد" -> "10"; "قالب‌بندی تیر" -> "0.6"; "قالب‌بندی ستون" -> "3"; "قالب‌بندی دیوار" -> "2"; "قالب‌بندی دال" -> "0.15"; "خاک‌برداری" -> "2"; else -> "0" }
                     })
                 }
             }
@@ -261,6 +264,7 @@ private fun QuantityScreen(
         DimensionField(fields[0], a) { a = it; result = null; error = null }
         DimensionField(fields[1], b) { b = it; result = null; error = null }
         if (fields.size > 2) DimensionField(fields[2], c) { c = it; result = null; error = null }
+        if (fields.size > 3) DimensionField(fields[3], d) { d = it; result = null; error = null }
         if (selected == "قالب‌بندی تیر") {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(checked = includeSoffit, onCheckedChange = { includeSoffit = it; result = null })
@@ -276,7 +280,7 @@ private fun QuantityScreen(
         Button(onClick = {
             try {
                 fun number(value: String) = value.trim().replace(',', '.').toDouble()
-                val x = number(a); val y = number(b); val z = if (fields.size > 2) number(c) else 0.0
+                val x = number(a); val y = number(b); val z = if (fields.size > 2) number(c) else 0.0; val w = if (fields.size > 3) number(d) else 0.0
                 val calc = when (selected) {
                     "بتن" -> {
                         val r = ConcreteCalculator.rectangularVolume(x, y, z)
@@ -301,6 +305,30 @@ private fun QuantityScreen(
                     "وزن میلگرد" -> {
                         val r = ConcreteCalculator.rebarWeight(x, y, z)
                         CalculationEntity(title = "وزن تقریبی میلگرد", formula = r.formula, resultValue = r.quantity, unit = r.unit)
+                    }
+                    "قالب‌بندی تیر" -> {
+                        val r = ConcreteCalculator.beamFormworkArea(x, y, z, includeSoffit)
+                        CalculationEntity(title = "قالب‌بندی تیر", formula = r.formula, resultValue = r.areaSquareMeters, unit = "مترمربع")
+                    }
+                    "قالب‌بندی ستون" -> {
+                        val r = ConcreteCalculator.columnFormworkArea(x, y, z)
+                        CalculationEntity(title = "قالب‌بندی ستون", formula = r.formula, resultValue = r.areaSquareMeters, unit = "مترمربع")
+                    }
+                    "قالب‌بندی دیوار" -> {
+                        val r = ConcreteCalculator.wallFormworkArea(x, y, z)
+                        CalculationEntity(title = "قالب‌بندی دیوار", formula = r.formula, resultValue = r.areaSquareMeters, unit = "مترمربع")
+                    }
+                    "قالب‌بندی دال" -> {
+                        val r = ConcreteCalculator.slabFormworkArea(x, y, z, includeSlabEdges)
+                        CalculationEntity(title = "قالب‌بندی دال", formula = r.formula, resultValue = r.areaSquareMeters, unit = "مترمربع")
+                    }
+                    "بلوک‌چینی" -> {
+                        val r = ConcreteCalculator.blockCount(x, y, z, w, 0.2)
+                        CalculationEntity(title = "تعداد بلوک موردنیاز", formula = r.formula + "؛ ارتفاع نمای بلوک ۲۰ سانتی‌متر", resultValue = r.quantity, unit = r.unit)
+                    }
+                    "گچ‌وخاک" -> {
+                        val r = ConcreteCalculator.plasterVolume(x, y, z)
+                        CalculationEntity(title = "حجم گچ‌وخاک", formula = r.formula, resultValue = r.quantity, unit = r.unit)
                     }
                     else -> error("نوع محاسبه ناشناخته است.")
                 }
