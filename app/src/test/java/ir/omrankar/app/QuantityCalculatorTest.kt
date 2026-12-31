@@ -42,6 +42,14 @@ class QuantityCalculatorTest {
         assertEquals(6.0, ConcreteCalculator.paintLiters(60.0, 2.0, 20.0).quantity, 0.000001)
     }
 
+    @Test fun blockCountRoundsUp() {
+        assertEquals(63.0, ConcreteCalculator.blockCount(5.0, 3.0, 0.0, 0.4, 0.2).quantity, 0.000001)
+    }
+
+    @Test fun plasterVolumeConvertsMillimeters() {
+        assertEquals(0.3, ConcreteCalculator.plasterVolume(20.0, 15.0).quantity, 0.000001)
+    }
+
     @Test fun rejectsNegativeDimensions() {
         assertThrows(IllegalArgumentException::class.java) {
             ConcreteCalculator.excavationVolume(1.0, -2.0, 3.0)
