@@ -7,12 +7,14 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ProjectEntity::class, CalculationEntity::class, WorkItemEntity::class, WorkMeasurementEntity::class], version = 4, exportSchema = true)
+@Database(entities = [ProjectEntity::class, CalculationEntity::class, WorkItemEntity::class, WorkMeasurementEntity::class, DailyReportEntity::class, QualityCheckEntity::class], version = 5, exportSchema = true)
 abstract class OmranDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun calculationDao(): CalculationDao
     abstract fun workItemDao(): WorkItemDao
     abstract fun workMeasurementDao(): WorkMeasurementDao
+    abstract fun dailyReportDao(): DailyReportDao
+    abstract fun qualityCheckDao(): QualityCheckDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -71,6 +73,40 @@ abstract class OmranDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_work_measurements_workItemId ON work_measurements(workItemId)")
             }
         }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS daily_reports (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        projectId INTEGER NOT NULL,
+                        reportDate TEXT NOT NULL,
+                        workforce TEXT NOT NULL,
+                        equipment TEXT NOT NULL,
+                        weather TEXT NOT NULL,
+                        activities TEXT NOT NULL,
+                        obstacles TEXT NOT NULL,
+                        photoUris TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_reports_projectId ON daily_reports(projectId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_reports_createdAt ON daily_reports(createdAt)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS quality_checks (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        projectId INTEGER NOT NULL,
+                        category TEXT NOT NULL,
+                        itemKey TEXT NOT NULL,
+                        isApproved INTEGER NOT NULL,
+                        note TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_quality_checks_projectId_category_itemKey ON quality_checks(projectId, category, itemKey)")
+            }
+        }
+
         @Volatile private var INSTANCE: OmranDatabase? = null
 
         fun get(context: Context): OmranDatabase =
@@ -79,7 +115,7 @@ abstract class OmranDatabase : RoomDatabase() {
                     context.applicationContext,
                     OmranDatabase::class.java,
                     "omran_kar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }
