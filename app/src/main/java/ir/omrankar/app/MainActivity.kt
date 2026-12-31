@@ -117,7 +117,7 @@ private fun OmranHome(
         }
     ) { padding ->
         if (selectedTab == 0) ProjectsScreen(projects, onDeleteProject, Modifier.padding(padding))
-        else QuantityScreen(calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
+        else QuantityScreen(projects, calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
     }
     if (showAdd) AddProjectDialog(
         onDismiss = { showAdd = false },
@@ -190,11 +190,14 @@ private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیو�
 
 @Composable
 private fun QuantityScreen(
+    projects: List<ProjectEntity>,
     history: List<CalculationEntity>,
     onSave: (CalculationEntity) -> Unit,
     onDelete: (CalculationEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var selectedProjectId by remember { mutableStateOf<Long?>(null) }
+    var projectMenuOpen by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(calculatorNames[0]) }
     var menuOpen by remember { mutableStateOf(false) }
     var a by remember { mutableStateOf("5") }
@@ -214,6 +217,24 @@ private fun QuantityScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("متره و محاسبات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("نوع محاسبه را انتخاب کنید. همه ابعاد بر حسب واحد درج‌شده وارد شوند.")
+        Box {
+            OutlinedButton(onClick = { projectMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                val projectLabel = projects.firstOrNull { it.id == selectedProjectId }?.name ?: "بدون اتصال به پروژه"
+                Text("پروژه: $projectLabel")
+            }
+            DropdownMenu(expanded = projectMenuOpen, onDismissRequest = { projectMenuOpen = false }) {
+                DropdownMenuItem(text = { Text("بدون اتصال به پروژه") }, onClick = {
+                    selectedProjectId = null
+                    projectMenuOpen = false
+                })
+                projects.forEach { project ->
+                    DropdownMenuItem(text = { Text(project.name) }, onClick = {
+                        selectedProjectId = project.id
+                        projectMenuOpen = false
+                    })
+                }
+            }
+        }
         Box {
             OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("نوع محاسبه: $selected")
@@ -273,7 +294,7 @@ private fun QuantityScreen(
                     Text(String.format(Locale.US, "%.3f %s", item.resultValue, item.unit),
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("فرمول: ${item.formula}")
-                    Button(onClick = { onSave(item); result = null }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { onSave(item.copy(projectId = selectedProjectId)); result = null }, modifier = Modifier.fillMaxWidth()) {
                         Text("ذخیره در سوابق محاسبات")
                     }
                 }
@@ -286,6 +307,9 @@ private fun QuantityScreen(
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.title, fontWeight = FontWeight.SemiBold)
+                        item.projectId?.let { projectId ->
+                            projects.firstOrNull { it.id == projectId }?.let { Text("پروژه: ${it.name}", style = MaterialTheme.typography.bodySmall) }
+                        }
                         Text(String.format(Locale.US, "%.3f %s", item.resultValue, item.unit))
                         Text(item.formula, style = MaterialTheme.typography.bodySmall)
                     }
