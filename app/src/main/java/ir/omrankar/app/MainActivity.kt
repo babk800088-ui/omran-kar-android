@@ -186,7 +186,7 @@ private fun AddProjectDialog(onDismiss: () -> Unit, onSave: (String, String, Str
     )
 }
 
-private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ")
+private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ", "وزن میلگرد")
 
 @Composable
 private fun QuantityScreen(
@@ -211,7 +211,8 @@ private fun QuantityScreen(
         "خاک‌برداری" -> listOf("طول گود (متر)", "عرض گود (متر)", "عمق (متر)")
         "دیوارچینی" -> listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "مجموع مساحت بازشوها (مترمربع)")
         "کاشی و سرامیک" -> listOf("مساحت خالص (مترمربع)", "درصد پرت")
-        else -> listOf("مساحت (مترمربع)", "تعداد دست رنگ", "پوشش هر لیتر (مترمربع)")
+        "رنگ" -> listOf("مساحت (مترمربع)", "تعداد دست رنگ", "پوشش هر لیتر (مترمربع)")
+        else -> listOf("قطر میلگرد (میلی‌متر)", "طول هر شاخه (متر)", "تعداد شاخه")
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,7 +246,7 @@ private fun QuantityScreen(
                         selected = name; menuOpen = false; result = null; error = null
                         a = if (name == "کاشی و سرامیک") "20" else "5"
                         b = if (name == "کاشی و سرامیک") "10" else "2"
-                        c = if (name == "بتن") "0.2" else if (name == "رنگ") "2" else "0"
+                        c = when (name) { "بتن" -> "0.2"; "رنگ" -> "2"; "وزن میلگرد" -> "10"; else -> "0" }
                     })
                 }
             }
