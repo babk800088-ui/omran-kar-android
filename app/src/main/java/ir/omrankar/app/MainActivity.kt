@@ -275,10 +275,15 @@ private fun QuantityScreen(
                         val r = ConcreteCalculator.tileOrderArea(x, y)
                         CalculationEntity(title = "مقدار سفارش کاشی با پرت", formula = r.formula, resultValue = r.quantity, unit = r.unit)
                     }
-                    else -> {
+                    "رنگ" -> {
                         val r = ConcreteCalculator.paintLiters(x, y, z)
                         CalculationEntity(title = "مقدار رنگ موردنیاز", formula = r.formula, resultValue = r.quantity, unit = r.unit)
                     }
+                    "وزن میلگرد" -> {
+                        val r = ConcreteCalculator.rebarWeight(x, y, z)
+                        CalculationEntity(title = "وزن تقریبی میلگرد", formula = r.formula, resultValue = r.quantity, unit = r.unit)
+                    }
+                    else -> error("نوع محاسبه ناشناخته است.")
                 }
                 result = calc
                 error = null
