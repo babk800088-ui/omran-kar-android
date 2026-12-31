@@ -50,6 +50,23 @@ fun WorkItemsScreen(
             Spacer(Modifier.width(6.dp))
             Text("افزودن ردیف کاری")
         }
+        if (projectId != null && projectItems.isNotEmpty()) {
+            val estimatedTotal = projectItems.sumOf { it.estimatedCost }
+            val executedTotal = projectItems.sumOf { it.executedCost }
+            val financialDifference = projectItems.sumOf { it.quantityDifference * it.unitPrice }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("خلاصه مالی پروژه", fontWeight = FontWeight.Bold)
+                    Text("جمع برآورد: ${String.format(Locale.US, "%,.0f", estimatedTotal)} ریال")
+                    Text("ارزش کارکرد ثبت‌شده: ${String.format(Locale.US, "%,.0f", executedTotal)} ریال")
+                    Text("اختلاف مالی اجرا با برآورد: ${String.format(Locale.US, "%+,.0f", financialDifference)} ریال", fontWeight = FontWeight.SemiBold)
+                    Text("این جمع بر اساس بهای واحد واردشده در هر ردیف است.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         if (projectId == null) {
             Text("ابتدا یک پروژه انتخاب کنید. ردیف‌های دفتر فنی به پروژه متصل می‌شوند.")
         } else if (projectItems.isEmpty()) {
