@@ -51,7 +51,8 @@ fun WorkItemsScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            Button(onClick = { showAdd = true }, enabled = projectId != null, modifier = Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showAdd = true }, enabled = projectId != null, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.Add, null)
             Spacer(Modifier.width(6.dp))
             Text("افزودن ردیف کاری")
@@ -141,8 +142,8 @@ fun WorkItemsScreen(
     }
     if (showAdd && projectId != null) AddWorkItemDialog(
         onDismiss = { showAdd = false },
-        onSave = { title, unit, estimated, executed, price, notes ->
-            onAdd(WorkItemEntity(projectId = projectId!!, title = title, unit = unit,
+        onSave = { title, unit, section, estimated, executed, price, notes ->
+            onAdd(WorkItemEntity(projectId = projectId!!, title = title, unit = unit, sectionName = section,
                 estimatedQuantity = estimated, executedQuantity = executed, unitPrice = price, notes = notes))
             showAdd = false
         }
