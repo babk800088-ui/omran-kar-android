@@ -43,7 +43,7 @@ class QuantityCalculatorTest {
     }
 
     @Test fun blockCountRoundsUp() {
-        assertEquals(63.0, ConcreteCalculator.blockCount(5.0, 3.0, 0.0, 0.08).quantity, 0.000001)
+        assertEquals(188.0, ConcreteCalculator.blockCount(5.0, 3.0, 0.0, 0.08).quantity, 0.000001)
     }
 
     @Test fun plasterVolumeConvertsMillimeters() {
