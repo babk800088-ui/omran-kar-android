@@ -1,6 +1,7 @@
 package ir.omrankar.app
 
 import android.content.Intent
+import android.icu.util.PersianCalendar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,6 +76,8 @@ fun SiteRecordsScreen(
     var projectMenu by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf("گزارش روزانه") }
     var showAddReport by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var noteText by remember { mutableStateOf("") }
     val projectReports = reports.filter { it.projectId == projectId }
     val projectChecks = checks.filter { it.projectId == projectId }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -164,11 +167,25 @@ fun SiteRecordsScreen(
                                                 projectId = projectId!!,
                                                 category = group.title,
                                                 itemKey = key,
-                                                isApproved = true
-                                            )) else onClearCheck(projectId!!, group.title, key)
+                                                isApproved = true,
+                                                note = saved?.note.orEmpty()
+                                            )) else if (saved?.note.isNullOrBlank()) {
+                                                onClearCheck(projectId!!, group.title, key)
+                                            } else {
+                                                onSaveCheck(saved!!.copy(isApproved = false))
+                                            }
                                         }
                                     )
-                                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        if (!saved?.note.isNullOrBlank()) {
+                                            Text("یادداشت: ${saved?.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    TextButton(onClick = {
+                                        noteText = saved?.note.orEmpty()
+                                        editingNote = group.title to key
+                                    }) { Text("یادداشت") }
                                 }
                             }
                         }
@@ -176,6 +193,35 @@ fun SiteRecordsScreen(
                 }
             }
         }
+    }
+    editingNote?.let { (category, itemKey) ->
+        AlertDialog(
+            onDismissRequest = { editingNote = null },
+            title = { Text("یادداشت کنترل کیفیت") },
+            text = {
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("شرح ایراد، اقدام اصلاحی یا توضیح") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val previous = projectChecks.firstOrNull { it.category == category && it.itemKey == itemKey }
+                    onSaveCheck(QualityCheckEntity(
+                        projectId = projectId!!,
+                        category = category,
+                        itemKey = itemKey,
+                        isApproved = previous?.isApproved ?: false,
+                        note = noteText.trim()
+                    ))
+                    editingNote = null
+                }) { Text("ذخیره یادداشت") }
+            },
+            dismissButton = { TextButton(onClick = { editingNote = null }) { Text("انصراف") } }
+        )
     }
     if (showAddReport && projectId != null) {
         AddDailyReportDialog(
@@ -196,7 +242,8 @@ private fun AddDailyReportDialog(
     onSave: (DailyReportEntity) -> Unit
 ) {
     val context = LocalContext.current
-    var reportDate by remember { mutableStateOf(SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date())) }
+    val today = remember { PersianCalendar() }
+    var reportDate by remember { mutableStateOf(String.format(Locale.US, "%04d/%02d/%02d", today.get(PersianCalendar.YEAR), today.get(PersianCalendar.MONTH) + 1, today.get(PersianCalendar.DAY_OF_MONTH))) }
     var workforce by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
     var weather by remember { mutableStateOf("") }
@@ -218,7 +265,7 @@ private fun AddDailyReportDialog(
         title = { Text("گزارش روزانه کارگاه") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                OutlinedTextField(reportDate, { reportDate = it }, label = { Text("تاریخ گزارش (شمسی یا میلادی)") }, singleLine = true)
+                OutlinedTextField(reportDate, { reportDate = it }, label = { Text("تاریخ گزارش (شمسی)") }, singleLine = true)
                 OutlinedTextField(workforce, { workforce = it }, label = { Text("نیروی انسانی (تعداد و تخصص)") }, minLines = 2)
                 OutlinedTextField(equipment, { equipment = it }, label = { Text("ماشین‌آلات و تجهیزات") }, minLines = 2)
                 OutlinedTextField(weather, { weather = it }, label = { Text("وضعیت آب‌وهوا") }, singleLine = true)
