@@ -30,6 +30,7 @@ import ir.omrankar.app.data.CalculationEntity
 import ir.omrankar.app.data.OmranDatabase
 import ir.omrankar.app.data.ProjectEntity
 import ir.omrankar.app.data.WorkItemEntity
+import ir.omrankar.app.data.WorkMeasurementEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -42,12 +43,14 @@ class MainActivity : ComponentActivity() {
         val projectDao = db.projectDao()
         val calculationDao = db.calculationDao()
         val workItemDao = db.workItemDao()
+        val workMeasurementDao = db.workMeasurementDao()
         setContent {
             CompositionRoot {
                 OmranHome(
                     projectsFlow = projectDao.observeAll(),
                     calculationsFlow = calculationDao.observeAll(),
                     workItemsFlow = workItemDao.observeAll(),
+                    measurementsFlow = workMeasurementDao.observeAll(),
                     onAddProject = { name, client, location ->
                         lifecycleScope.launch(Dispatchers.IO) {
                             projectDao.insert(ProjectEntity(name = name, client = client, location = location))
@@ -64,7 +67,19 @@ class MainActivity : ComponentActivity() {
                     },
                     onAddWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.insert(item) } },
                     onDeleteWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.delete(item) } },
-                    onUpdateWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.update(item) } }
+                    onUpdateWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.update(item) } },
+                    onAddMeasurement = { measurement -> lifecycleScope.launch(Dispatchers.IO) {
+                        workMeasurementDao.insert(measurement)
+                        workItemDao.getById(measurement.workItemId)?.let { item ->
+                            workItemDao.update(item.copy(executedQuantity = workMeasurementDao.totalQuantity(item.id)))
+                        }
+                    } },
+                    onDeleteMeasurement = { measurement -> lifecycleScope.launch(Dispatchers.IO) {
+                        workMeasurementDao.delete(measurement)
+                        workItemDao.getById(measurement.workItemId)?.let { item ->
+                            workItemDao.update(item.copy(executedQuantity = workMeasurementDao.totalQuantity(item.id)))
+                        }
+                    } }
                 )
             }
         }
@@ -91,18 +106,22 @@ private fun OmranHome(
     projectsFlow: Flow<List<ProjectEntity>>,
     calculationsFlow: Flow<List<CalculationEntity>>,
     workItemsFlow: Flow<List<WorkItemEntity>>,
+    measurementsFlow: Flow<List<WorkMeasurementEntity>>,
     onAddProject: (String, String, String) -> Unit,
     onDeleteProject: (ProjectEntity) -> Unit,
     onSaveCalculation: (CalculationEntity) -> Unit,
     onDeleteCalculation: (CalculationEntity) -> Unit,
     onAddWorkItem: (WorkItemEntity) -> Unit,
     onDeleteWorkItem: (WorkItemEntity) -> Unit,
-    onUpdateWorkItem: (WorkItemEntity) -> Unit
+    onUpdateWorkItem: (WorkItemEntity) -> Unit,
+    onAddMeasurement: (WorkMeasurementEntity) -> Unit,
+    onDeleteMeasurement: (WorkMeasurementEntity) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val projects by projectsFlow.collectAsState(initial = emptyList())
     val calculations by calculationsFlow.collectAsState(initial = emptyList())
     val workItems by workItemsFlow.collectAsState(initial = emptyList())
+    val measurements by measurementsFlow.collectAsState(initial = emptyList())
     var showAdd by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -131,7 +150,7 @@ private fun OmranHome(
     ) { padding ->
         if (selectedTab == 0) ProjectsScreen(projects, onDeleteProject, Modifier.padding(padding))
         else if (selectedTab == 1) QuantityScreen(projects, calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
-        else WorkItemsScreen(projects, workItems, onAddWorkItem, onDeleteWorkItem, onUpdateWorkItem, Modifier.padding(padding))
+        else WorkItemsScreen(projects, workItems, measurements, onAddWorkItem, onDeleteWorkItem, onUpdateWorkItem, onAddMeasurement, onDeleteMeasurement, Modifier.padding(padding))
     }
     if (showAdd) AddProjectDialog(
         onDismiss = { showAdd = false },
