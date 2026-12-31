@@ -82,6 +82,7 @@ fun WorkItemsScreen(
                             Text("اختلاف اجرا و برآورد: ${String.format(Locale.US, "%+.2f", item.quantityDifference)} ${item.unit}")
                             Text("هزینه برآوردی: ${String.format(Locale.US, "%,.0f", item.estimatedCost)} ریال")
                             Text("هزینه بر اساس مقدار اجرا: ${String.format(Locale.US, "%,.0f", item.executedCost)} ریال")
+                            if (item.notes.isNotBlank()) Text("یادداشت: ${item.notes}", style = MaterialTheme.typography.bodySmall)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = { editingItem = item }) { Text("ویرایش مقدار اجرا") }
                                 TextButton(onClick = { onDelete(item) }) { Text("حذف") }
@@ -94,10 +95,10 @@ fun WorkItemsScreen(
     }
 
     editingItem?.let { item ->
-        EditExecutedQuantityDialog(
-            initialValue = item.executedQuantity,
+        EditWorkItemDialog(
+            item = item,
             onDismiss = { editingItem = null },
-            onSave = { value -> onUpdate(item.copy(executedQuantity = value)); editingItem = null }
+            onSave = { updated -> onUpdate(updated); editingItem = null }
         )
     }
     if (showAdd && projectId != null) AddWorkItemDialog(
@@ -112,33 +113,47 @@ fun WorkItemsScreen(
 
 
 @Composable
-private fun EditExecutedQuantityDialog(
-    initialValue: Double,
+private fun EditWorkItemDialog(
+    item: WorkItemEntity,
     onDismiss: () -> Unit,
-    onSave: (Double) -> Unit
+    onSave: (WorkItemEntity) -> Unit
 ) {
-    var value by remember { mutableStateOf(initialValue.toString()) }
-    val parsed = value.trim().replace(',', '.').toDoubleOrNull()
-    val valid = parsed != null && parsed >= 0.0 && parsed.isFinite()
+    var title by remember { mutableStateOf(item.title) }
+    var unit by remember { mutableStateOf(item.unit) }
+    var estimated by remember { mutableStateOf(item.estimatedQuantity.toString()) }
+    var executed by remember { mutableStateOf(item.executedQuantity.toString()) }
+    var price by remember { mutableStateOf(item.unitPrice.toString()) }
+    var notes by remember { mutableStateOf(item.notes) }
+    fun parsed(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+    val estimateValue = parsed(estimated)
+    val executedValue = parsed(executed)
+    val priceValue = parsed(price)
+    val valid = title.isNotBlank() && unit.isNotBlank() &&
+        estimateValue != null && estimateValue >= 0.0 && estimateValue.isFinite() &&
+        executedValue != null && executedValue >= 0.0 && executedValue.isFinite() &&
+        priceValue != null && priceValue >= 0.0 && priceValue.isFinite()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت مقدار اجراشده") },
+        title = { Text("ویرایش ردیف دفتر فنی") },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text("مقدار اجراشده") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("شرح آیتم کاری") }, singleLine = true)
+                OutlinedTextField(unit, { unit = it }, label = { Text("واحد") }, singleLine = true)
+                OutlinedTextField(estimated, { estimated = it }, label = { Text("مقدار برآوردی") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(executed, { executed = it }, label = { Text("مقدار اجراشده") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(price, { price = it }, label = { Text("بهای واحد (ریال)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(notes, { notes = it }, label = { Text("یادداشت") })
+            }
         },
         confirmButton = {
-            Button(enabled = valid, onClick = { onSave(parsed!!) }) { Text("ثبت") }
+            Button(enabled = valid, onClick = {
+                onSave(item.copy(title = title.trim(), unit = unit.trim(), estimatedQuantity = estimateValue!!,
+                    executedQuantity = executedValue!!, unitPrice = priceValue!!, notes = notes.trim()))
+            }) { Text("ذخیره تغییرات") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
 }
-
 @Composable
 private fun AddWorkItemDialog(
     onDismiss: () -> Unit,
