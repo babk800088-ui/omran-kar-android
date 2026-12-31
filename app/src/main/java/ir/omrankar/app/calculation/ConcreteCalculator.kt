@@ -54,6 +54,19 @@ object ConcreteCalculator {
         return QuantityResult(total, "مترمربع", "مساحت خالص × (۱ + درصد پرت ÷ ۱۰۰)")
     }
 
+    /** Approximate reinforcing steel mass using the common d²/162 kg/m rule; diameter in mm. */
+    fun rebarWeight(diameterMm: Double, lengthM: Double, pieces: Double): QuantityResult {
+        positiveFinite(diameterMm, "قطر میلگرد")
+        positiveFinite(lengthM, "طول هر شاخه")
+        positiveFinite(pieces, "تعداد")
+        require(diameterMm <= 100.0) { "قطر میلگرد خارج از محدوده معمول محاسبه است." }
+        require(pieces <= 1000000.0) { "تعداد واردشده بیش از حد مجاز است." }
+        val kgPerMeter = diameterMm * diameterMm / 162.0
+        val total = kgPerMeter * lengthM * pieces
+        require(total.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        return QuantityResult(total, "کیلوگرم", "(قطر × قطر ÷ ۱۶۲) × طول هر شاخه × تعداد")
+    }
+
     /** Paint quantity in liters based on net area, coats and product coverage (m²/L/coat). */
     fun paintLiters(areaM2: Double, coats: Double, coverageM2PerLiter: Double): QuantityResult {
         positiveFinite(areaM2, "مساحت")
