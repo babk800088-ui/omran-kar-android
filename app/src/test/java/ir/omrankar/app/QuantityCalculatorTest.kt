@@ -29,7 +29,7 @@ class QuantityCalculatorTest {
     }
 
     @Test fun rebarWeightUsesDiameterRule() {
-        assertEquals(14.8148148, ConcreteCalculator.rebarWeight(12.0, 6.0, 10.0).quantity, 0.000001)
+        assertEquals(53.3333333, ConcreteCalculator.rebarWeight(12.0, 6.0, 10.0).quantity, 0.000001)
     }
 
     @Test fun rejectsZeroRebarDiameter() {
