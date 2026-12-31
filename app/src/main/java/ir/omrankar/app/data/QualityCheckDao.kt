@@ -16,4 +16,7 @@ interface QualityCheckDao {
 
     @Query("DELETE FROM quality_checks WHERE projectId = :projectId AND category = :category AND itemKey = :itemKey")
     suspend fun clear(projectId: Long, category: String, itemKey: String)
+
+    @Query("DELETE FROM quality_checks WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: Long)
 }
