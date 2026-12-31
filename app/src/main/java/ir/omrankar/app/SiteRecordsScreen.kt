@@ -1,7 +1,8 @@
 package ir.omrankar.app
 
 import android.content.Intent
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -245,8 +246,8 @@ private fun AddDailyReportDialog(
     onSave: (DailyReportEntity) -> Unit
 ) {
     val context = LocalContext.current
-    val today = remember { PersianCalendar() }
-    var reportDate by remember { mutableStateOf(String.format(Locale.US, "%04d/%02d/%02d", today.get(PersianCalendar.YEAR), today.get(PersianCalendar.MONTH) + 1, today.get(PersianCalendar.DAY_OF_MONTH))) }
+    val today = remember { Calendar.getInstance(ULocale("fa_IR@calendar=persian")) }
+    var reportDate by remember { mutableStateOf(String.format(Locale.US, "%04d/%02d/%02d", today.get(Calendar.YEAR), today.get(Calendar.MONTH) + 1, today.get(Calendar.DAY_OF_MONTH))) }
     var workforce by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
     var weather by remember { mutableStateOf("") }
