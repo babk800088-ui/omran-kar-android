@@ -56,6 +56,7 @@ private val qualityGroups = listOf(
     ))
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SiteRecordsScreen(
     projects: List<ProjectEntity>,
@@ -214,7 +215,7 @@ private fun AddDailyReportDialog(
         title = { Text("گزارش روزانه کارگاه") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                OutlinedTextField(reportDate, { reportDate = it }, label = { Text("تاریخ گزارش (شمسی)") }, singleLine = true)
+                OutlinedTextField(reportDate, { reportDate = it }, label = { Text("تاریخ گزارش (شمسی یا میلادی)") }, singleLine = true)
                 OutlinedTextField(workforce, { workforce = it }, label = { Text("نیروی انسانی (تعداد و تخصص)") }, minLines = 2)
                 OutlinedTextField(equipment, { equipment = it }, label = { Text("ماشین‌آلات و تجهیزات") }, minLines = 2)
                 OutlinedTextField(weather, { weather = it }, label = { Text("وضعیت آب‌وهوا") }, singleLine = true)
