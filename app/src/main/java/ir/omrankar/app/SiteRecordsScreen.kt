@@ -23,9 +23,12 @@ import androidx.compose.ui.unit.dp
 import ir.omrankar.app.data.DailyReportEntity
 import ir.omrankar.app.data.ProjectEntity
 import ir.omrankar.app.data.QualityCheckEntity
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.io.File
+import java.util.UUID
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class CheckGroup(val title: String, val checks: List<Pair<String, String>>)
 
@@ -250,14 +253,31 @@ private fun AddDailyReportDialog(
     var activities by remember { mutableStateOf("") }
     var obstacles by remember { mutableStateOf("") }
     var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var copyingPhotos by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { uris ->
-        photos = uris
-        uris.forEach { uri ->
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) { }
+        if (uris.isNotEmpty()) {
+            copyingPhotos = true
+            scope.launch {
+                val savedFiles = withContext(Dispatchers.IO) {
+                    val folder = File(context.filesDir, "site_photos").apply { mkdirs() }
+                    uris.take(10).mapNotNull { uri ->
+                        try {
+                            val destination = File(folder, "${UUID.randomUUID()}.jpg")
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                destination.outputStream().use { output -> input.copyTo(output) }
+                            } ?: return@mapNotNull null
+                            Uri.fromFile(destination)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                photos = savedFiles
+                copyingPhotos = false
+            }
         }
     }
     AlertDialog(
@@ -273,14 +293,15 @@ private fun AddDailyReportDialog(
                 OutlinedTextField(obstacles, { obstacles = it }, label = { Text("موانع، توقف‌ها و توضیحات") }, minLines = 2)
                 OutlinedButton(
                     onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    enabled = !copyingPhotos,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("افزودن عکس از کارگاه (${photos.size}/10)") }
+                ) { Text(if (copyingPhotos) "در حال ذخیره عکس‌ها..." else "افزودن عکس از کارگاه (${photos.size}/10)") }
                 if (photos.isNotEmpty()) Text("تصاویر انتخاب‌شده به این گزارش پیوست می‌شوند.")
             }
         },
         confirmButton = {
             Button(
-                enabled = reportDate.isNotBlank() && (workforce.isNotBlank() || equipment.isNotBlank() || weather.isNotBlank() || activities.isNotBlank() || obstacles.isNotBlank() || photos.isNotEmpty()),
+                enabled = !copyingPhotos && reportDate.isNotBlank() && (workforce.isNotBlank() || equipment.isNotBlank() || weather.isNotBlank() || activities.isNotBlank() || obstacles.isNotBlank() || photos.isNotEmpty()),
                 onClick = {
                     onSave(DailyReportEntity(
                         projectId = 0,
