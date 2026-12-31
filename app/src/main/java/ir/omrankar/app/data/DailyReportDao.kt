@@ -16,4 +16,7 @@ interface DailyReportDao {
 
     @Delete
     suspend fun delete(report: DailyReportEntity)
+
+    @Query("DELETE FROM daily_reports WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: Long)
 }
