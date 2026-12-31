@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import androidx.room.withTransaction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,7 +65,16 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onDeleteProject = { project ->
-                        lifecycleScope.launch(Dispatchers.IO) { projectDao.delete(project) }
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            db.withTransaction {
+                                workMeasurementDao.deleteForProject(project.id)
+                                workItemDao.deleteForProject(project.id)
+                                calculationDao.deleteForProject(project.id)
+                                dailyReportDao.deleteForProject(project.id)
+                                qualityCheckDao.deleteForProject(project.id)
+                                projectDao.delete(project)
+                            }
+                        }
                     },
                     onSaveCalculation = { item ->
                         lifecycleScope.launch(Dispatchers.IO) { calculationDao.insert(item) }
@@ -185,6 +195,7 @@ private fun ProjectsScreen(
     onDelete: (ProjectEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var pendingDelete by remember { mutableStateOf<ProjectEntity?>(null) }
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("پروژه‌های من", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("اطلاعات پروژه‌ها به‌صورت آفلاین روی دستگاه ذخیره می‌شود.",
@@ -207,13 +218,26 @@ private fun ProjectsScreen(
                             if (project.client.isNotBlank()) Text("کارفرما: ${project.client}")
                             if (project.location.isNotBlank()) Text("موقعیت: ${project.location}")
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { onDelete(project) }) { Text("حذف پروژه") }
+                                TextButton(onClick = { pendingDelete = project }) { Text("حذف پروژه") }
                             }
                         }
                     }
                 }
             }
         }
+    }
+    pendingDelete?.let { project ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("حذف پروژه") },
+            text = { Text("با حذف «${project.name}»، سوابق متره، محاسبات، گزارش‌های کارگاه و کنترل کیفیت همین پروژه نیز حذف می‌شوند. این کار قابل بازگشت نیست.") },
+            confirmButton = {
+                Button(onClick = { onDelete(project); pendingDelete = null }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                    Text("حذف همه سوابق")
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("انصراف") } }
+        )
     }
 }
 
