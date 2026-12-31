@@ -1,5 +1,19 @@
 package ir.omrankar.app
 
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.text.Layout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.StaticLayout
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import java.text.SimpleDateFormat
+import java.util.Date
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -292,7 +306,21 @@ private fun AddMeasurementDialog(
 
 @Composable
 private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     val total = items.sumOf { it.executedCost }
+    val date = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                createStatementPdf(context, uri, projectName, items)
+                Toast.makeText(context, "فایل PDF صورت‌وضعیت ذخیره شد.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "ذخیره PDF ناموفق بود: ${error.localizedMessage ?: "خطای نامشخص"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("پیش‌نویس صورت‌وضعیت") },
@@ -316,6 +344,79 @@ private fun ReportDraftDialog(projectName: String, items: List<WorkItemEntity>, 
                 Text("این پیش‌نویس بر اساس مقادیر اجراشده و بهای واحد ثبت‌شده است؛ کسورات، تعدیل، مالیات، ضرایب پیمان و تأیید دستگاه نظارت در آن اعمال نشده‌اند.", style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { launcher.launch("SooratVaziyat-$date.pdf") }) {
+                    Text("ذخیره PDF")
+                }
+                TextButton(onClick = onDismiss) { Text("بستن") }
+            }
+        }
     )
+}
+
+private fun createStatementPdf(
+    context: android.content.Context,
+    uri: Uri,
+    projectName: String,
+    items: List<WorkItemEntity>
+) {
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 42f
+    val contentWidth = (pageWidth - margin * 2).toInt()
+    val text = buildString {
+        append("صورت‌وضعیت موقت کارکرد")
+        append("\nپروژه: ").append(projectName)
+        append("\nتاریخ تهیه: ").append(SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date()))
+        append("\nوضعیت سند: پیش‌نویس — نیازمند بازبینی و تأیید")
+        append("\n")
+        items.groupBy { it.sectionName }.forEach { (section, sectionItems) ->
+            append("\nفصل: ").append(section).append("\n")
+            sectionItems.forEachIndexed { index, item ->
+                append(index + 1).append(") ").append(item.title).append("\n")
+                append("مقدار اجرا: ").append(String.format(Locale.US, "%.3f", item.executedQuantity))
+                    .append(" ").append(item.unit).append("\n")
+                append("بهای واحد: ").append(String.format(Locale.US, "%,.0f", item.unitPrice))
+                    .append(" ریال").append("\n")
+                append("مبلغ ردیف: ").append(String.format(Locale.US, "%,.0f", item.executedCost))
+                    .append(" ریال\n")
+                if (item.notes.isNotBlank()) append("یادداشت: ").append(item.notes).append("\n")
+                append("\n")
+            }
+        }
+        append("\nجمع کل کارکرد: ").append(String.format(Locale.US, "%,.0f", items.sumOf { it.executedCost })).append(" ریال")
+        append("\n\nتوضیح: این سند پیش‌نویس است. کسورات، تعدیل، مالیات، ضرایب پیمان و تأیید دستگاه نظارت در محاسبات اعمال نشده‌اند.")
+    }
+
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 12f
+    }
+    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, contentWidth)
+        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setTextDirection(TextDirectionHeuristics.RTL)
+        .setLineSpacing(4f, 1f)
+        .setIncludePad(true)
+        .build()
+
+    val pdf = PdfDocument()
+    try {
+        val usableHeight = pageHeight - margin * 2
+        val pageCount = maxOf(1, (layout.height + usableHeight - 1) / usableHeight)
+        for (pageIndex in 0 until pageCount) {
+            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
+            val page = pdf.startPage(pageInfo)
+            page.canvas.save()
+            page.canvas.translate(margin, margin - pageIndex * usableHeight.toFloat())
+            page.canvas.clipRect(0f, pageIndex * usableHeight.toFloat(), contentWidth.toFloat(), (pageIndex + 1) * usableHeight.toFloat())
+            layout.draw(page.canvas)
+            page.canvas.restore()
+            pdf.finishPage(page)
+        }
+        context.contentResolver.openOutputStream(uri)?.use { output -> pdf.writeTo(output) }
+            ?: throw IllegalStateException("امکان نوشتن فایل انتخاب‌شده وجود ندارد.")
+    } finally {
+        pdf.close()
+    }
 }
