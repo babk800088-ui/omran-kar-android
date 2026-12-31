@@ -26,4 +26,7 @@ interface WorkItemDao {
 
     @Delete
     suspend fun delete(item: WorkItemEntity)
+
+    @Query("DELETE FROM work_items WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: Long)
 }
