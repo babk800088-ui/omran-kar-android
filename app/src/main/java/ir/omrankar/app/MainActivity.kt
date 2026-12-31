@@ -2,6 +2,8 @@ package ir.omrankar.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 OmranHome(
                     projectsFlow = dao.observeAll(),
                     onAddProject = { name, client, location ->
-                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        lifecycleScope.launch(Dispatchers.IO) {
                             dao.insert(ProjectEntity(name = name, client = client, location = location))
                         }
                     },
