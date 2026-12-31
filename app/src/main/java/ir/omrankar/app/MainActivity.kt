@@ -256,6 +256,7 @@ private fun QuantityScreen(
                         selected = name; menuOpen = false; result = null; error = null
                         a = if (name == "کاشی و سرامیک") "20" else "5"
                         b = if (name == "کاشی و سرامیک") "10" else "2"
+                        d = if (name == "بلوک‌چینی") "0.08" else "0.4"
                         c = when (name) { "بتن" -> "0.2"; "بلوک‌چینی" -> "0"; "گچ‌وخاک" -> "15"; "رنگ" -> "2"; "وزن میلگرد" -> "10"; "قالب‌بندی تیر" -> "0.6"; "قالب‌بندی ستون" -> "3"; "قالب‌بندی دیوار" -> "2"; "قالب‌بندی دال" -> "0.15"; "خاک‌برداری" -> "2"; else -> "0" }
                     })
                 }
@@ -323,8 +324,8 @@ private fun QuantityScreen(
                         CalculationEntity(title = "قالب‌بندی دال", formula = r.formula, resultValue = r.areaSquareMeters, unit = "مترمربع")
                     }
                     "بلوک‌چینی" -> {
-                        val r = ConcreteCalculator.blockCount(x, y, z, w, 0.2)
-                        CalculationEntity(title = "تعداد بلوک موردنیاز", formula = r.formula + "؛ ارتفاع نمای بلوک ۲۰ سانتی‌متر", resultValue = r.quantity, unit = r.unit)
+                        val r = ConcreteCalculator.blockCount(x, y, z, w)
+                        CalculationEntity(title = "تعداد بلوک موردنیاز", formula = r.formula, resultValue = r.quantity, unit = r.unit)
                     }
                     "گچ‌وخاک" -> {
                         val r = ConcreteCalculator.plasterVolume(x, y, z)
