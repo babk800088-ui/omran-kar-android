@@ -7,11 +7,12 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ProjectEntity::class, CalculationEntity::class, WorkItemEntity::class], version = 3, exportSchema = true)
+@Database(entities = [ProjectEntity::class, CalculationEntity::class, WorkItemEntity::class, WorkMeasurementEntity::class], version = 4, exportSchema = true)
 abstract class OmranDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun calculationDao(): CalculationDao
     abstract fun workItemDao(): WorkItemDao
+    abstract fun workMeasurementDao(): WorkMeasurementDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -50,6 +51,26 @@ abstract class OmranDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE work_items ADD COLUMN sectionName TEXT NOT NULL DEFAULT 'سایر'")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS work_measurements (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        workItemId INTEGER NOT NULL,
+                        description TEXT NOT NULL,
+                        method TEXT NOT NULL,
+                        length REAL NOT NULL,
+                        width REAL NOT NULL,
+                        height REAL NOT NULL,
+                        count REAL NOT NULL,
+                        quantity REAL NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_work_measurements_workItemId ON work_measurements(workItemId)")
+            }
+        }
         @Volatile private var INSTANCE: OmranDatabase? = null
 
         fun get(context: Context): OmranDatabase =
@@ -58,7 +79,7 @@ abstract class OmranDatabase : RoomDatabase() {
                     context.applicationContext,
                     OmranDatabase::class.java,
                     "omran_kar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
