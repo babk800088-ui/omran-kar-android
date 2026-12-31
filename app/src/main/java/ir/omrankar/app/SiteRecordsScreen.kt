@@ -1,0 +1,249 @@
+package ir.omrankar.app
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ir.omrankar.app.data.DailyReportEntity
+import ir.omrankar.app.data.ProjectEntity
+import ir.omrankar.app.data.QualityCheckEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class CheckGroup(val title: String, val checks: List<Pair<String, String>>)
+
+private val qualityGroups = listOf(
+    CheckGroup("آرماتوربندی", listOf(
+        "rebar_cover" to "کنترل پوشش بتن و اسپیسرها",
+        "rebar_spacing" to "کنترل فاصله و آرایش میلگردها طبق نقشه",
+        "rebar_lap" to "کنترل طول وصله و محل وصله‌ها طبق نقشه",
+        "rebar_clean" to "پاکیزگی میلگردها و نبود گل‌ولای و آلودگی"
+    )),
+    CheckGroup("قالب‌بندی", listOf(
+        "form_dimensions" to "کنترل ابعاد و تراز قالب",
+        "form_support" to "کنترل مهاربندی و شمع‌بندی",
+        "form_tightness" to "کنترل درزبندی و جلوگیری از نشت شیره بتن",
+        "form_release" to "کنترل روغن قالب و پاکیزگی داخل قالب"
+    )),
+    CheckGroup("بتن‌ریزی", listOf(
+        "concrete_docs" to "کنترل مشخصات و مدارک بتن تحویلی",
+        "concrete_slump" to "ثبت نتیجه اسلامپ طبق طرح و دستورالعمل پروژه",
+        "concrete_sampling" to "نمونه‌گیری و کدگذاری نمونه‌ها طبق برنامه کنترل",
+        "concrete_vibration" to "کنترل تراکم و ویبره مناسب بتن",
+        "concrete_curing" to "برنامه عمل‌آوری و محافظت از بتن"
+    )),
+    CheckGroup("نازک‌کاری", listOf(
+        "finish_surface" to "کنترل آماده‌سازی و کیفیت سطح زیرکار",
+        "finish_level" to "کنترل تراز، شاقول و ابعاد اجرا",
+        "finish_material" to "کنترل نوع و مشخصات مصالح مصرفی",
+        "finish_joints" to "کنترل بندها، درزها و جزئیات اتصال"
+    ))
+)
+
+@Composable
+fun SiteRecordsScreen(
+    projects: List<ProjectEntity>,
+    reports: List<DailyReportEntity>,
+    checks: List<QualityCheckEntity>,
+    onAddReport: (DailyReportEntity) -> Unit,
+    onDeleteReport: (DailyReportEntity) -> Unit,
+    onSaveCheck: (QualityCheckEntity) -> Unit,
+    onClearCheck: (Long, String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var projectId by remember { mutableStateOf<Long?>(null) }
+    var projectMenu by remember { mutableStateOf(false) }
+    var section by remember { mutableStateOf("گزارش روزانه") }
+    var showAddReport by remember { mutableStateOf(false) }
+    val projectReports = reports.filter { it.projectId == projectId }
+    val projectChecks = checks.filter { it.projectId == projectId }
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("گزارش کارگاه و کنترل کیفیت", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("ثبت سوابق اجرایی و کنترل‌های کارگاهی به‌صورت آفلاین.")
+        Box {
+            OutlinedButton(onClick = { projectMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(projects.firstOrNull { it.id == projectId }?.name ?: "انتخاب پروژه")
+            }
+            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                projects.forEach { project ->
+                    DropdownMenuItem(text = { Text(project.name) }, onClick = {
+                        projectId = project.id
+                        projectMenu = false
+                    })
+                }
+            }
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("گزارش روزانه", "کنترل کیفیت").forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = section == label,
+                    onClick = { section = label },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2)
+                ) { Text(label) }
+            }
+        }
+        if (projectId == null) {
+            Text("برای مشاهده و ثبت اطلاعات، ابتدا پروژه را انتخاب کنید.")
+        } else if (section == "گزارش روزانه") {
+            Button(onClick = { showAddReport = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("ثبت گزارش روزانه جدید")
+            }
+            if (projectReports.isEmpty()) {
+                Text("برای این پروژه گزارشی ثبت نشده است.")
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(projectReports, key = { it.id }) { report ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("گزارش ${report.reportDate}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { onDeleteReport(report) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "حذف گزارش")
+                                    }
+                                }
+                                ReportLine("نیروی انسانی", report.workforce)
+                                ReportLine("ماشین‌آلات", report.equipment)
+                                ReportLine("آب‌وهوا", report.weather)
+                                ReportLine("فعالیت‌ها", report.activities)
+                                ReportLine("موانع و مشکلات", report.obstacles)
+                                val photoCount = report.photoUris.lineSequence().count { it.isNotBlank() }
+                                if (photoCount > 0) Text("پیوست عکس: $photoCount تصویر")
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val approvedCount = projectChecks.count { it.isApproved }
+            val totalCount = qualityGroups.sumOf { it.checks.size }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("وضعیت چک‌لیست پروژه", fontWeight = FontWeight.Bold)
+                    Text("$approvedCount از $totalCount مورد تأیید شده")
+                    LinearProgressIndicator(
+                        progress = { if (totalCount == 0) 0f else approvedCount.toFloat() / totalCount },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("تأیید هر مورد فقط پس از بازدید و کنترل واقعی انجام شود.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(qualityGroups, key = { it.title }) { group ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(group.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            group.checks.forEach { (key, label) ->
+                                val saved = projectChecks.firstOrNull { it.category == group.title && it.itemKey == key }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = saved?.isApproved == true,
+                                        onCheckedChange = { checked ->
+                                            if (checked) onSaveCheck(QualityCheckEntity(
+                                                projectId = projectId!!,
+                                                category = group.title,
+                                                itemKey = key,
+                                                isApproved = true
+                                            )) else onClearCheck(projectId!!, group.title, key)
+                                        }
+                                    )
+                                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showAddReport && projectId != null) {
+        AddDailyReportDialog(
+            onDismiss = { showAddReport = false },
+            onSave = { report -> onAddReport(report.copy(projectId = projectId!!)); showAddReport = false }
+        )
+    }
+}
+
+@Composable
+private fun ReportLine(label: String, value: String) {
+    if (value.isNotBlank()) Text("$label: $value", style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun AddDailyReportDialog(
+    onDismiss: () -> Unit,
+    onSave: (DailyReportEntity) -> Unit
+) {
+    val context = LocalContext.current
+    var reportDate by remember { mutableStateOf(SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date())) }
+    var workforce by remember { mutableStateOf("") }
+    var equipment by remember { mutableStateOf("") }
+    var weather by remember { mutableStateOf("") }
+    var activities by remember { mutableStateOf("") }
+    var obstacles by remember { mutableStateOf("") }
+    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(10)
+    ) { uris ->
+        photos = uris
+        uris.forEach { uri ->
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("گزارش روزانه کارگاه") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(reportDate, { reportDate = it }, label = { Text("تاریخ گزارش (شمسی)") }, singleLine = true)
+                OutlinedTextField(workforce, { workforce = it }, label = { Text("نیروی انسانی (تعداد و تخصص)") }, minLines = 2)
+                OutlinedTextField(equipment, { equipment = it }, label = { Text("ماشین‌آلات و تجهیزات") }, minLines = 2)
+                OutlinedTextField(weather, { weather = it }, label = { Text("وضعیت آب‌وهوا") }, singleLine = true)
+                OutlinedTextField(activities, { activities = it }, label = { Text("فعالیت‌های انجام‌شده") }, minLines = 3)
+                OutlinedTextField(obstacles, { obstacles = it }, label = { Text("موانع، توقف‌ها و توضیحات") }, minLines = 2)
+                OutlinedButton(
+                    onClick = { photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("افزودن عکس از کارگاه (${photos.size}/10)") }
+                if (photos.isNotEmpty()) Text("تصاویر انتخاب‌شده به این گزارش پیوست می‌شوند.")
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = reportDate.isNotBlank() && (workforce.isNotBlank() || equipment.isNotBlank() || weather.isNotBlank() || activities.isNotBlank() || obstacles.isNotBlank() || photos.isNotEmpty()),
+                onClick = {
+                    onSave(DailyReportEntity(
+                        projectId = 0,
+                        reportDate = reportDate.trim(),
+                        workforce = workforce.trim(),
+                        equipment = equipment.trim(),
+                        weather = weather.trim(),
+                        activities = activities.trim(),
+                        obstacles = obstacles.trim(),
+                        photoUris = photos.joinToString("\n") { it.toString() }
+                    ))
+                }
+            ) { Text("ذخیره گزارش") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
