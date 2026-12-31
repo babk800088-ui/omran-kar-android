@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onDeleteProject = { project ->
-                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        lifecycleScope.launch(Dispatchers.IO) {
                             dao.delete(project)
                         }
                     }
