@@ -396,7 +396,7 @@ private fun createStatementXlsx(
     rows += listOf("پروژه", projectName)
     rows += listOf("تاریخ تهیه", SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date()))
     rows += listOf("وضعیت", "پیش‌نویس — نیازمند بازبینی و تأیید")
-    rows += emptyList()
+    rows.add(emptyList())
     rows += listOf("ردیف", "فصل", "شرح کار", "واحد", "مقدار برآورد", "مقدار اجرا", "بهای واحد (ریال)", "مبلغ اجرا (ریال)", "یادداشت")
     items.groupBy { it.sectionName }.forEach { (section, sectionItems) ->
         sectionItems.forEach { item ->
@@ -410,9 +410,9 @@ private fun createStatementXlsx(
             )
         }
     }
-    rows += emptyList()
+    rows.add(emptyList())
     rows += listOf("", "", "", "", "", "", "جمع کل کارکرد (ریال)", String.format(Locale.US, "%.0f", items.sumOf { it.executedCost }))
-    rows += emptyList()
+    rows.add(emptyList())
     rows += listOf("توضیحات", "کسورات، تعدیل، مالیات، ضرایب پیمان و تأیید دستگاه نظارت در این پیش‌نویس اعمال نشده‌اند.")
     val sheetRows = rows.mapIndexed { rowIndex, values ->
         val cells = values.mapIndexed { colIndex, value -> cell("${columnName(colIndex + 1)}${rowIndex + 1}", value) }.joinToString("")
