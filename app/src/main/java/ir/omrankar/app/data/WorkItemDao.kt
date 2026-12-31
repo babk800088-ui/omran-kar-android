@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkItemDao {
+    @Query("SELECT * FROM work_items ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<WorkItemEntity>>
+
     @Query("SELECT * FROM work_items WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeForProject(projectId: Long): Flow<List<WorkItemEntity>>
 
