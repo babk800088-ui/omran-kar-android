@@ -204,7 +204,9 @@ private fun QuantityScreen(
     var b by remember { mutableStateOf("2") }
     var c by remember { mutableStateOf("0.2") }
     var error by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<CalculationEntity?>(null) }\n    var includeSoffit by remember { mutableStateOf(true) }\n    var includeSlabEdges by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<CalculationEntity?>(null) }
+    var includeSoffit by remember { mutableStateOf(true) }
+    var includeSlabEdges by remember { mutableStateOf(false) }
 
     val fields = when (selected) {
         "بتن" -> listOf("طول (متر)", "عرض (متر)", "ارتفاع / ضخامت (متر)")
