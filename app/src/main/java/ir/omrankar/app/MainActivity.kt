@@ -186,7 +186,7 @@ private fun AddProjectDialog(onDismiss: () -> Unit, onSave: (String, String, Str
     )
 }
 
-private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ", "وزن میلگرد")
+private val calculatorNames = listOf("بتن", "خاک‌برداری", "دیوارچینی", "کاشی و سرامیک", "رنگ", "وزن میلگرد", "قالب‌بندی تیر", "قالب‌بندی ستون", "قالب‌بندی دیوار", "قالب‌بندی دال")
 
 @Composable
 private fun QuantityScreen(
@@ -204,7 +204,7 @@ private fun QuantityScreen(
     var b by remember { mutableStateOf("2") }
     var c by remember { mutableStateOf("0.2") }
     var error by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<CalculationEntity?>(null) }
+    var result by remember { mutableStateOf<CalculationEntity?>(null) }\n    var includeSoffit by remember { mutableStateOf(true) }\n    var includeSlabEdges by remember { mutableStateOf(false) }
 
     val fields = when (selected) {
         "بتن" -> listOf("طول (متر)", "عرض (متر)", "ارتفاع / ضخامت (متر)")
@@ -212,7 +212,12 @@ private fun QuantityScreen(
         "دیوارچینی" -> listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "مجموع مساحت بازشوها (مترمربع)")
         "کاشی و سرامیک" -> listOf("مساحت خالص (مترمربع)", "درصد پرت")
         "رنگ" -> listOf("مساحت (مترمربع)", "تعداد دست رنگ", "پوشش هر لیتر (مترمربع)")
-        else -> listOf("قطر میلگرد (میلی‌متر)", "طول هر شاخه (متر)", "تعداد شاخه")
+        "وزن میلگرد" -> listOf("قطر میلگرد (میلی‌متر)", "طول هر شاخه (متر)", "تعداد شاخه")
+        "قالب‌بندی تیر" -> listOf("طول تیر (متر)", "عرض تیر (متر)", "ارتفاع جان تیر (متر)")
+        "قالب‌بندی ستون" -> listOf("عرض ستون (متر)", "عمق ستون (متر)", "ارتفاع ستون (متر)")
+        "قالب‌بندی دیوار" -> listOf("طول دیوار (متر)", "ارتفاع دیوار (متر)", "تعداد وجوه قالب‌بندی (۱ یا ۲)")
+        "قالب‌بندی دال" -> listOf("طول دال (متر)", "عرض دال (متر)", "ضخامت دال (متر؛ فقط با لبه‌ها)")
+        else -> emptyList()
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -254,6 +259,18 @@ private fun QuantityScreen(
         DimensionField(fields[0], a) { a = it; result = null; error = null }
         DimensionField(fields[1], b) { b = it; result = null; error = null }
         if (fields.size > 2) DimensionField(fields[2], c) { c = it; result = null; error = null }
+        if (selected == "قالب‌بندی تیر") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = includeSoffit, onCheckedChange = { includeSoffit = it; result = null })
+                Text("محاسبه قالب کف تیر")
+            }
+        }
+        if (selected == "قالب‌بندی دال") {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = includeSlabEdges, onCheckedChange = { includeSlabEdges = it; result = null })
+                Text("افزودن قالب لبه‌های دال")
+            }
+        }
         Button(onClick = {
             try {
                 fun number(value: String) = value.trim().replace(',', '.').toDouble()
