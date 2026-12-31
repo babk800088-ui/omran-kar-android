@@ -77,6 +77,49 @@ object ConcreteCalculator {
         return QuantityResult(liters, "لیتر", "مساحت × تعداد دست ÷ پوشش هر لیتر")
     }
 
+
+    /** Beam formwork: two sides plus optional soffit; dimensions in meters. */
+    fun beamFormworkArea(lengthM: Double, widthM: Double, heightM: Double, includeSoffit: Boolean = true): AreaResult {
+        positiveFinite(lengthM, "طول تیر")
+        positiveFinite(widthM, "عرض تیر")
+        positiveFinite(heightM, "ارتفاع تیر")
+        val area = lengthM * (2.0 * heightM + if (includeSoffit) widthM else 0.0)
+        require(area.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        val formula = if (includeSoffit) "طول تیر × (۲ × ارتفاع جان + عرض کف)" else "طول تیر × ۲ × ارتفاع جان"
+        return AreaResult(area, formula)
+    }
+
+    /** Four-sided rectangular column formwork; dimensions in meters. */
+    fun columnFormworkArea(widthM: Double, depthM: Double, heightM: Double): AreaResult {
+        positiveFinite(widthM, "عرض ستون")
+        positiveFinite(depthM, "عمق ستون")
+        positiveFinite(heightM, "ارتفاع ستون")
+        val area = 2.0 * (widthM + depthM) * heightM
+        require(area.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        return AreaResult(area, "۲ × (عرض مقطع + عمق مقطع) × ارتفاع ستون")
+    }
+
+    /** Wall formwork for one or two faces. */
+    fun wallFormworkArea(lengthM: Double, heightM: Double, faces: Double): AreaResult {
+        positiveFinite(lengthM, "طول دیوار")
+        positiveFinite(heightM, "ارتفاع دیوار")
+        require(faces == 1.0 || faces == 2.0) { "تعداد وجوه قالب‌بندی باید ۱ یا ۲ باشد." }
+        return AreaResult(lengthM * heightM * faces, "طول دیوار × ارتفاع دیوار × تعداد وجوه")
+    }
+
+    /** Slab soffit plus optional perimeter edge forms; thickness is used only when edges are included. */
+    fun slabFormworkArea(lengthM: Double, widthM: Double, thicknessM: Double, includeEdges: Boolean = false): AreaResult {
+        positiveFinite(lengthM, "طول دال")
+        positiveFinite(widthM, "عرض دال")
+        if (includeEdges) positiveFinite(thicknessM, "ضخامت دال")
+        val soffit = lengthM * widthM
+        val edges = if (includeEdges) 2.0 * (lengthM + widthM) * thicknessM else 0.0
+        val area = soffit + edges
+        require(area.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        val formula = if (includeEdges) "طول × عرض + ۲ × (طول + عرض) × ضخامت لبه" else "طول × عرض (زیر دال)"
+        return AreaResult(area, formula)
+    }
+
     private fun positiveFinite(value: Double, label: String) {
         require(value.isFinite() && value > 0.0) { "$label باید عددی معتبر و بزرگ‌تر از صفر باشد." }
     }
