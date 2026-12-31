@@ -13,6 +13,7 @@ data class WorkItemEntity(
     val executedQuantity: Double = 0.0,
     val unitPrice: Double = 0.0,
     val notes: String = "",
+    val sectionName: String = "سایر",
     val createdAt: Long = System.currentTimeMillis()
 ) {
     val quantityDifference: Double get() = executedQuantity - estimatedQuantity
