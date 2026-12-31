@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Domain
 import androidx.compose.material3.*
@@ -28,6 +29,7 @@ import ir.omrankar.app.data.CalculationDao
 import ir.omrankar.app.data.CalculationEntity
 import ir.omrankar.app.data.OmranDatabase
 import ir.omrankar.app.data.ProjectEntity
+import ir.omrankar.app.data.WorkItemEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -39,11 +41,13 @@ class MainActivity : ComponentActivity() {
         val db = OmranDatabase.get(this)
         val projectDao = db.projectDao()
         val calculationDao = db.calculationDao()
+        val workItemDao = db.workItemDao()
         setContent {
             CompositionRoot {
                 OmranHome(
                     projectsFlow = projectDao.observeAll(),
                     calculationsFlow = calculationDao.observeAll(),
+                    workItemsFlow = workItemDao.observeAll(),
                     onAddProject = { name, client, location ->
                         lifecycleScope.launch(Dispatchers.IO) {
                             projectDao.insert(ProjectEntity(name = name, client = client, location = location))
@@ -57,7 +61,10 @@ class MainActivity : ComponentActivity() {
                     },
                     onDeleteCalculation = { item ->
                         lifecycleScope.launch(Dispatchers.IO) { calculationDao.delete(item) }
-                    }
+                    },
+                    onAddWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.insert(item) } },
+                    onDeleteWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.delete(item) } },
+                    onUpdateWorkItem = { item -> lifecycleScope.launch(Dispatchers.IO) { workItemDao.update(item) } }
                 )
             }
         }
@@ -83,14 +90,19 @@ private fun CompositionRoot(content: @Composable () -> Unit) {
 private fun OmranHome(
     projectsFlow: Flow<List<ProjectEntity>>,
     calculationsFlow: Flow<List<CalculationEntity>>,
+    workItemsFlow: Flow<List<WorkItemEntity>>,
     onAddProject: (String, String, String) -> Unit,
     onDeleteProject: (ProjectEntity) -> Unit,
     onSaveCalculation: (CalculationEntity) -> Unit,
-    onDeleteCalculation: (CalculationEntity) -> Unit
+    onDeleteCalculation: (CalculationEntity) -> Unit,
+    onAddWorkItem: (WorkItemEntity) -> Unit,
+    onDeleteWorkItem: (WorkItemEntity) -> Unit,
+    onUpdateWorkItem: (WorkItemEntity) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val projects by projectsFlow.collectAsState(initial = emptyList())
     val calculations by calculationsFlow.collectAsState(initial = emptyList())
+    val workItems by workItemsFlow.collectAsState(initial = emptyList())
     var showAdd by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -113,11 +125,13 @@ private fun OmranHome(
                     icon = { Icon(Icons.Default.Domain, null) }, label = { Text("پروژه‌ها") })
                 NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
                     icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("متره و محاسبات") })
+                NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Icon(Icons.Default.Assignment, null) }, label = { Text("دفتر فنی") })
             }
         }
     ) { padding ->
         if (selectedTab == 0) ProjectsScreen(projects, onDeleteProject, Modifier.padding(padding))
-        else QuantityScreen(projects, calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
+        else if (selectedTab == 1) QuantityScreen(projects, calculations, onSaveCalculation, onDeleteCalculation, Modifier.padding(padding))
+        else WorkItemsScreen(projects, workItems, onAddWorkItem, onDeleteWorkItem, onUpdateWorkItem, Modifier.padding(padding))
     }
     if (showAdd) AddProjectDialog(
         onDismiss = { showAdd = false },
