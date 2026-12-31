@@ -17,6 +17,9 @@ interface WorkMeasurementDao {
     @Insert
     suspend fun insert(item: WorkMeasurementEntity): Long
 
+    @Query("SELECT COALESCE(SUM(quantity), 0) FROM work_measurements WHERE workItemId = :workItemId")
+    suspend fun totalQuantity(workItemId: Long): Double
+
     @Delete
     suspend fun delete(item: WorkMeasurementEntity)
 }
