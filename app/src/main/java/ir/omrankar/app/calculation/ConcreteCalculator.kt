@@ -120,6 +120,32 @@ object ConcreteCalculator {
         return AreaResult(area, formula)
     }
 
+
+    /** Block count from net wall area and actual block face dimensions in meters. */
+    fun blockCount(lengthM: Double, heightM: Double, openingsAreaM2: Double, blockLengthM: Double, blockHeightM: Double, wastePercent: Double = 0.0): QuantityResult {
+        val wall = netWallArea(lengthM, heightM, openingsAreaM2).areaSquareMeters
+        positiveFinite(blockLengthM, "طول نمای بلوک")
+        positiveFinite(blockHeightM, "ارتفاع نمای بلوک")
+        nonNegativeFinite(wastePercent, "درصد پرت")
+        require(wastePercent <= 100.0) { "درصد پرت نباید بیشتر از ۱۰۰ باشد." }
+        val faceArea = blockLengthM * blockHeightM
+        require(faceArea.isFinite() && faceArea > 0.0) { "ابعاد بلوک معتبر نیست." }
+        val exact = wall / faceArea * (1.0 + wastePercent / 100.0)
+        require(exact.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        return QuantityResult(kotlin.math.ceil(exact), "عدد بلوک", "((طول دیوار × ارتفاع دیوار − بازشوها) ÷ مساحت نمای بلوک) × (۱ + پرت٪)")
+    }
+
+    /** Plaster/render mortar volume. Thickness is entered in millimeters. */
+    fun plasterVolume(areaM2: Double, thicknessMm: Double, wastePercent: Double = 0.0): QuantityResult {
+        positiveFinite(areaM2, "مساحت")
+        positiveFinite(thicknessMm, "ضخامت متوسط لایه")
+        nonNegativeFinite(wastePercent, "درصد پرت")
+        require(wastePercent <= 100.0) { "درصد پرت نباید بیشتر از ۱۰۰ باشد." }
+        val volume = areaM2 * (thicknessMm / 1000.0) * (1.0 + wastePercent / 100.0)
+        require(volume.isFinite()) { "حاصل محاسبه خارج از محدوده معتبر است." }
+        return QuantityResult(volume, "مترمکعب", "مساحت × ضخامت (میلی‌متر) ÷ ۱۰۰۰ × (۱ + پرت٪)")
+    }
+
     private fun positiveFinite(value: Double, label: String) {
         require(value.isFinite() && value > 0.0) { "$label باید عددی معتبر و بزرگ‌تر از صفر باشد." }
     }
